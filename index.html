@@ -6,19 +6,25 @@
 <title>천공의 개척자</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#101c23;color:#fff;font-family:sans-serif;text-align:center}
+body{margin:0;background:#101c23;color:white;font-family:sans-serif;text-align:center}
 main{max-width:600px;margin:auto;padding:16px}
 h1{color:#f4d58a;font-size:26px}
-.scene{background:linear-gradient(#79b7c8 0%,#c2dca0 48%,#547c39 49%,#263e25 100%);border:4px solid #796744;border-radius:12px;padding:24px 10px;min-height:220px}
-.fighters{display:flex;justify-content:space-around;align-items:center;font-size:48px;margin:25px 0}
+.scene{background:linear-gradient(#79b7c8 0%,#c2dca0 48%,#547c39 49%,#263e25 100%);border:4px solid #796744;border-radius:12px;padding:16px 8px}
+.fighters{display:flex;gap:6px;margin:18px 0}
+.unit{flex:1;min-width:0;border:2px solid #8de7ff;background:#102c36e8;border-radius:10px;padding:8px 2px;font-size:13px}
+.unit.enemy{border-color:#ff9b89;background:#492a2ae8}
+.sprite{font-size:40px}
 .panel{background:#22343e;border:1px solid #48616a;border-radius:10px;padding:14px;margin:12px 0}
-progress{width:100%;height:18px;accent-color:#79ce65}
-button{background:#354d58;color:white;border:1px solid #78919c;border-radius:8px;padding:14px 8px;font-size:15px;font-weight:bold;cursor:pointer}
-button:active{background:#698b73}
-button:disabled{opacity:.4}
+progress{width:100%;height:16px;accent-color:#79ce65}
+.enemy progress{accent-color:#ef7969}
+button{background:#354d58;color:white;border:1px solid #78919c;border-radius:8px;padding:14px 6px;font-size:14px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.45}
+button.ready{background:#276b42;border-color:#a8ffb5}
 .controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #log{height:85px;overflow:auto;font-size:13px;text-align:left;color:#d4e6dc}
 .gold{color:#ffd76a}
+#warning{color:#fff0a0;font-weight:bold;min-height:24px}
+#guide{font-size:13px;line-height:1.6}
 </style>
 </head>
 <body>
@@ -31,36 +37,53 @@ button:disabled{opacity:.4}
 코어 <span id="core">0</span>
 </div>
 <div class="scene">
-<div id="enemyName">초원 슬라임</div>
-<progress id="enemyBar" value="100" max="100"></progress>
 <div class="fighters">
-<span>⚔️</span><span>🌱</span><span id="enemyIcon">🟢</span>
+<div class="unit">
+<b>나 · 모험가</b>
+<div class="sprite">⚔️</div>
+<span id="hp">100</span> HP
+<progress id="hpBar" max="100" value="100"></progress>
+</div>
+<div class="unit">
+<b>아군 · 내 크리처</b>
+<div class="sprite">🌱</div>
+새싹 골렘<br>
+<span id="pet">60</span> HP
+<progress id="petBar" max="60" value="60"></progress>
+</div>
+<div class="unit enemy">
+<b>적</b>
+<div class="sprite" id="enemyIcon">🟢</div>
+<span id="enemyName">초원 슬라임</span><br>
+<span id="enemyHp">100</span> HP
+<progress id="enemyBar" max="100" value="100"></progress>
+</div>
 </div>
 <div id="warning"></div>
 </div>
 <div class="panel">
-모험가 HP <span id="hp">100</span>
-<progress id="hpBar" max="100" value="100"></progress>
-새싹 골렘 HP <span id="pet">60</span>
-<progress id="petBar" max="60" value="60"></progress>
-<p>무기 강화 +<span id="level">0</span></p>
+무기 강화 +<span id="level">0</span>
+<p id="guide">궁극기 사용 후 3초 안에 크리처 연계 버튼을 누르세요. 강타는 4초, 궁극기는 15초마다 사용 가능합니다.</p>
+<div id="comboStatus" aria-live="polite"></div>
 </div>
 <div class="controls">
-<button onclick="attack()">⚔️ 기본 공격</button>
-<button onclick="skill()">🔥 강타</button>
-<button onclick="dodge()">💨 회피</button>
-<button onclick="ultimate()">✨ 궁극기</button>
-<button onclick="linkSkill()">🌱 크리처 연계</button>
+<button id="atk" onclick="attack()">⚔️ 기본 공격</button>
+<button id="skillBtn" onclick="skill()">🔥 강타</button>
+<button id="dodgeBtn" onclick="dodge()">💨 회피</button>
+<button id="ultBtn" onclick="ultimate()">✨ 궁극기</button>
+<button id="linkBtn" onclick="linkSkill()">🌱 크리처 연계</button>
 <button onclick="upgrade()">🔨 강화 (30G)</button>
-<button onclick="start()">🚩 출격 / 재도전</button>
-<button onclick="toggleAuto()">🤖 자동 전투</button>
+<button id="startBtn" onclick="start()">🚩 출격 / 재도전</button>
+<button id="autoBtn" onclick="toggleAuto()">🤖 자동 전투</button>
 </div>
 <div class="panel" id="log">출격 버튼을 눌러 전투를 시작하세요.</div>
 </main>
 <script>
 const $=id=>document.getElementById(id);
 let saved={};
-try{saved=JSON.parse(localStorage.getItem('skyRPG')||'{}')}catch(e){}
+try{
+saved=JSON.parse(localStorage.getItem('skyRPG')||'{}')||{};
+}catch(e){}
 let gold=saved.gold||0,cells=saved.cells||0,
 core=saved.core||0,level=saved.level||0,
 cleared=!!saved.cleared;
@@ -68,42 +91,91 @@ let hp=100,pet=60,enemy=100,maxEnemy=100,
 stage=0,active=false,auto=false,turn=0,
 evade=0,combo=0,skillTime=0,ultTime=0,
 revive=0,warning=false;
+
 function save(){
-try{localStorage.setItem('skyRPG',JSON.stringify({gold,cells,core,level,cleared}))}catch(e){}
+try{
+localStorage.setItem('skyRPG',JSON.stringify({gold,cells,core,level,cleared}));
+}catch(e){}
 }
+
 function log(t){
 let p=document.createElement('div');
 p.textContent=t;
 $('log').prepend(p);
-while($('log').children.length>20)$('log').lastChild.remove();
+while($('log').children.length>20)
+$('log').lastChild.remove();
 }
+
 function render(){
-$('gold').textContent=gold;
-$('cells').textContent=cells;
-$('core').textContent=core;
-$('level').textContent=level;
-$('hp').textContent=hp;
-$('pet').textContent=pet;
+for(const [id,v] of Object.entries({
+gold,cells,core,level,hp,pet,enemyHp:enemy
+}))$(id).textContent=v;
+
 $('hpBar').value=hp;
 $('petBar').value=pet;
 $('enemyBar').max=maxEnemy;
 $('enemyBar').value=enemy;
-$('warning').textContent=warning?'⚠️ 보스 강공격 예고!':'';
+$('warning').textContent=warning?
+'⚠️ 보스 강공격 예고! 회피를 누르세요!':'';
+
+let now=Date.now(),
+remaining=Math.max(0,combo-now),
+ready=active&&pet>0&&remaining>0;
+
+$('comboStatus').textContent=active&&remaining>0?
+(pet>0?'연계 가능! ':'크리처 복귀 대기 · ')+
+(remaining/1000).toFixed(1)+'초':
+'궁극기 → 크리처 연계';
+
+$('linkBtn').disabled=!ready;
+$('linkBtn').classList.toggle('ready',ready);
+$('linkBtn').textContent=ready?
+'🌱 연계! '+(remaining/1000).toFixed(1)+'초':
+'🌱 크리처 연계';
+
+for(const [id,label,t] of [
+['skillBtn','🔥 강타',skillTime],
+['ultBtn','✨ 궁극기',ultTime]
+]){
+$(id).disabled=!active||now<t;
+$(id).textContent=label+
+(active&&now<t?' ('+Math.ceil((t-now)/1000)+'초)':'');
 }
+
+$('atk').disabled=$('dodgeBtn').disabled=!active;
+$('startBtn').disabled=active;
+$('autoBtn').textContent=auto?
+'🤖 자동 전투 중지':
+'🤖 자동 전투'+(!cleared?' (잠김)':'');
+}
+
 function spawn(){
-maxEnemy=stage===2?280:100+stage*30;
-enemy=maxEnemy;turn=0;warning=false;
-$('enemyName').textContent=stage===2?'대지의 수호자':'초원 슬라임 '+(stage+1);
+maxEnemy=stage===2?200:100+stage*30;
+enemy=maxEnemy;
+turn=0;
+warning=false;
+$('enemyName').textContent=stage===2?
+'대지의 수호자':'초원 슬라임 '+(stage+1);
 $('enemyIcon').textContent=stage===2?'🗿':'🟢';
 render();
 }
+
 function start(){
 if(active)return;
-hp=100;pet=60;stage=0;active=true;
-auto=false;combo=0;evade=0;revive=0;
-skillTime=0;ultTime=0;
-spawn();log('초원 바이옴에 진입했습니다.');
+hp=100;
+pet=60;
+stage=0;
+active=true;
+auto=false;
+combo=0;
+evade=0;
+revive=0;
+skillTime=0;
+ultTime=0;
+spawn();
+log('초원 바이옴에 진입했습니다.');
 }
+
 function hit(n){
 if(!active)return;
 enemy=Math.max(0,enemy-n);
@@ -111,76 +183,99 @@ if(enemy===0){
 gold+=stage===2?80:15;
 cells+=stage===2?10:3;
 if(stage===2){
-core++;cleared=true;active=false;auto=false;
-warning=false;log('보스 처치! 코어 획득. 자동 전투 해금!');
+core++;
+cleared=true;
+active=false;
+auto=false;
+warning=false;
+combo=0;
+log('보스 처치! 코어 획득. 자동 전투 해금!');
 }else{
-stage++;log('몬스터 처치! 보상 획득.');
+stage++;
+log('몬스터 처치! 보상 획득.');
 spawn();
 }
 save();
 }
 render();
 }
+
 function attack(){
-if(!active)return;
-hit(12+level*3);
+if(active)hit(12+level*3);
 }
+
 function skill(){
-if(!active)return;
-if(Date.now()<skillTime)return log('강타 재사용 대기 중');
+if(!active||Date.now()<skillTime)return;
 skillTime=Date.now()+4000;
 log('강타 발동!');
 hit(32+level*4);
 }
+
 function dodge(){
 if(!active)return;
 evade=Date.now()+2000;
 log('2초간 회피 자세!');
 }
+
 function ultimate(){
-if(!active)return;
-if(Date.now()<ultTime)return log('궁극기 재사용 대기 중');
+if(!active||Date.now()<ultTime)return;
 ultTime=Date.now()+15000;
 combo=Date.now()+3000;
 log('궁극기! 3초 이내 크리처 연계!');
 hit(45+level*5);
 }
+
 function linkSkill(){
-if(!active||pet===0)return;
-if(Date.now()>combo)return log('궁극기 연계 시간이 아닙니다.');
+if(!active||pet===0||Date.now()>=combo)return;
 combo=0;
 log('크리처 연계 성공!');
 hit(65);
 }
+
 function upgrade(){
 if(gold<30)return log('골드가 부족합니다.');
-gold-=30;level++;save();render();
+gold-=30;
+level++;
+save();
+render();
 log('무기 강화 성공!');
 }
+
 function toggleAuto(){
 if(!cleared)return log('보스를 직접 처치하면 해금됩니다.');
 if(!active)start();
 auto=!auto;
 log(auto?'자동 전투 시작':'자동 전투 종료');
+render();
 }
+
 setInterval(()=>{
 if(!active)return;
+let previous=stage;
 turn++;
+
 if(pet>0){
 hit(7);
-if(!active)return;
+if(!active||stage!==previous)return;
 }else if(Date.now()>=revive){
-pet=30;log('새싹 골렘 복귀!');
+pet=30;
+log('새싹 골렘 복귀!');
 }
+
 if(auto){
 attack();
-if(!active)return;
+if(!active||stage!==previous)return;
 }
+
 if(stage===2&&turn%5===4){
-warning=true;render();return;
+warning=true;
+render();
+return;
 }
-let damage=warning?30:8+stage*2;
+
+let damage=warning?20:stage===2?9:8+stage*2;
 warning=false;
+
 if(Date.now()<evade){
 log('적의 공격을 회피했습니다.');
 }else if(pet>0&&turn%3===0){
@@ -192,12 +287,18 @@ log('크리처 일시 전투 이탈!');
 }else{
 hp=Math.max(0,hp-damage);
 }
+
 if(hp===0){
-active=false;auto=false;
+active=false;
+auto=false;
+warning=false;
+combo=0;
 log('전투 패배. 출격 버튼으로 재도전하세요.');
 }
 render();
 },1500);
+
+setInterval(render,100);
 render();
 </script>
 </body>
