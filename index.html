@@ -300,6 +300,98 @@ render();
 
 setInterval(render,100);
 render();
+
+let testMode = false;
+let originalState = null;
+const normalSave = save;
+
+save = function(){
+  if(!testMode) normalSave();
+};
+
+const testPanel = document.createElement('div');
+testPanel.className = 'panel';
+testPanel.style.border = '2px solid #f4d58a';
+
+testPanel.innerHTML = `
+<h3>🧪 밸런스 테스트 모드</h3>
+<p id="testStatus">현재 일반 모드</p>
+<p>테스트 무기 강화 +<span id="testValue">0</span></p>
+<input id="testLevel" type="range"
+ min="0" max="30" value="0"
+ style="width:90%">
+<p>
+<button onclick="beginTest()">테스트 시작</button>
+<button onclick="endTest()">테스트 종료</button>
+</p>
+<small>테스트 중에는 실제 저장 데이터가 변경되지 않습니다.</small>
+`;
+
+document.querySelector('main').appendChild(testPanel);
+
+$('testLevel').oninput = function(){
+  $('testValue').textContent = this.value;
+  if(testMode){
+    level = Number(this.value);
+    render();
+  }
+};
+
+function stopTestBattle(){
+  active = false;
+  auto = false;
+  warning = false;
+  combo = 0;
+  evade = 0;
+}
+
+function beginTest(){
+  if(!testMode){
+    originalState = {
+      gold,cells,core,level,cleared
+    };
+    testMode = true;
+  }
+
+  stopTestBattle();
+
+  gold = 0;
+  cells = 0;
+  core = 0;
+  cleared = false;
+  level = Number($('testLevel').value);
+
+  $('testStatus').textContent =
+    '🟡 테스트 모드 · 실제 저장 차단';
+
+  start();
+  log('밸런스 테스트 시작!');
+  render();
+}
+
+function endTest(){
+  if(!testMode)return;
+
+  stopTestBattle();
+
+  ({gold,cells,core,level,cleared} =
+    originalState);
+
+  testMode = false;
+  originalState = null;
+
+  hp = 100;
+  pet = 60;
+  stage = 0;
+  spawn();
+
+  $('testStatus').textContent =
+    '현재 일반 모드';
+
+  log('테스트 종료. 기존 데이터 복원!');
+  render();
+}
+
 </script>
 </body>
 </html>
